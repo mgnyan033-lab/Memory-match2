@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>GitHub Memory Match</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Pyidaungsu:wght@400;700&display=swap');
+        body { font-family: 'Pyidaungsu', sans-serif; background-color: #F6F8FA; touch-action: manipulation; }
+        
+        .card {
+            perspective: 1000px;
+            aspect-ratio: 1 / 1;
+        }
+        .card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            text-align: center;
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+            cursor: pointer;
+        }
+        .card.flipped .card-inner {
+            transform: rotateY(180deg);
+        }
+        .card-front, .card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            -webkit-backface-visibility: hidden;
+            backface-visibility: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 12px;
+            border: 2px solid #D0D7DE;
+        }
+        .card-front {
+            background-color: #ffffff;
+            color: #1F2328;
+            font-size: 2rem;
+            transform: rotateY(180deg);
+        }
+        .card-back {
+            background-color: #0969DA;
+            background-image: radial-gradient(#ffffff33 1px, transparent 1px);
+            background-size: 10px 10px;
+        }
+        .matched {
+            animation: match-pulse 0.5s ease-in-out;
+            visibility: hidden;
+            opacity: 0;
+            transition: visibility 0s 0.5s, opacity 0.5s linear;
+        }
+        @keyframes match-pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); border-color: #1f883d; }
+            100% { transform: scale(1); }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center p-4">
+    <!-- Header -->
+    <div class="w-full max-w-md bg-white border border-[#D0D7DE] rounded-xl shadow-sm mb-4 p-4 flex justify-between items-center">
+        <div>
+            <h1 class="font-bold text-gray-800 text-sm">Memory Match</h1>
+            <p id="moves-text" class="text-[11px] text-gray-500">ရွှေ့သည့်အကြိမ်: 0</p>
+        </div>
+        <div id="lives-container" class="flex gap-1"></div>
+    </div>
+
+    <!-- Game Grid -->
+    <div id="grid" class="w-full max-w-md grid grid-cols-4 gap-2 mb-6">
+        <!-- Cards will be injected here -->
+    </div>
+
+    <!-- Stats & Reset -->
+    <div id="status-card" class="w-full max-w-md bg-white border border-[#D0D7DE] rounded-xl p-6 text-center hidden">
+        <h2 id="result-title" class="text-xl font-bold mb-2">ဂုဏ်ယူပါတယ်!</h2>
+        <p id="result-msg" class="text-sm text-gray-600 mb-6">အားလုံးကို ရှာဖွေတွေ့ရှိသွားပါပြီ။</p>
+        <button onclick="initGame()" class="w-full bg-[#1F883D] text-white font-bold py-3 rounded-xl shadow-md active:scale-95 transition-all">
+            ပြန်ဆော့မည်
+        </button>
+    </div>
+
+    <script>
+        const emojis = ['🚀', '💻', '🦊', '⚡', '🌈', '💎', '🎨', '🍕'];
+        let cards = [...emojis, ...emojis];
+        let flippedCards = [];
+        let matchedCount = 0;
+        let moves = 0;
+        let lives = 12; // အကြိမ် ၂၀ အတွင်း ပြီးအောင် ဆော့ရမည်
+        let canFlip = true;
+
+        function initGame() {
+            cards.sort(() => Math.random() - 0.5);
+            const grid = document.getElementById('grid');
+            grid.innerHTML = '';
+            matchedCount = 0;
+            moves = 0;
+            lives = 12;
+            canFlip = true;
+            
+            document.getElementById('status-card').classList.add('hidden');
+            document.getElementById('grid').classList.remove('hidden');
+            updateUI();
+
+            cards.forEach((emoji, index) => {
+                const card = document.createElement('div');
+                card.className = 'card';
+                card.innerHTML = `
+                    <div class="card-inner" onclick="flipCard(this, '${emoji}')">
+                        <div class="card-front">${emoji}</div>
+                        <div class="card-back"></div>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function flipCard(cardElement, emoji) {
+            if (!canFlip || cardElement.parentElement.classList.contains('flipped') || flippedCards.length >= 2) return;
+
+            cardElement.parentElement.classList.add('flipped');
+            flippedCards.push({ element: cardElement.parentElement, emoji });
+
+            if (flippedCards.length === 2) {
+                moves++;
+                lives--;
+                canFlip = false;
+                checkMatch();
+            }
+            updateUI();
+        }
+
+        function checkMatch() {
+            const [card1, card2] = flippedCards;
+            
+            if (card1.emoji === card2.emoji) {
+                setTimeout(() => {
+                    card1.element.classList.add('matched');
+                    card2.element.classList.add('matched');
+                    matchedCount += 2;
+                    flippedCards = [];
+                    canFlip = true;
+                    if (matchedCount === cards.length) winGame();
+                }, 600);
+            } else {
+                setTimeout(() => {
+                    card1.element.classList.remove('flipped');
+                    card2.element.classList.remove('flipped');
+                    flippedCards = [];
+                    canFlip = true;
+                    if (lives <= 0) loseGame();
+                }, 1000);
+            }
+        }
+
+        function updateUI() {
+            document.getElementById('moves-text').innerText = `ရွှေ့သည့်အကြိမ်: ${moves} | ကျန်သည့်အသက်: ${lives}`;
+            const container = document.getElementById('lives-container');
+            container.innerHTML = '';
+            
+            // အရောင်ပြောင်းလဲမှု
+            const body = document.body;
+            if (lives <= 3) body.style.backgroundColor = "#fee2e2";
+            else if (lives <= 6) body.style.backgroundColor = "#fef9c3";
+            else body.style.backgroundColor = "#F6F8FA";
+        }
+
+        function winGame() {
+            document.getElementById('grid').classList.add('hidden');
+            const status = document.getElementById('status-card');
+            status.classList.remove('hidden');
+            document.getElementById('result-title').innerText = "အောင်မြင်ပါတယ်!";
+            document.getElementById('result-title').className = "text-xl font-bold mb-2 text-green-600";
+            document.getElementById('result-msg').innerText = `${moves} ကြိမ်အတွင်း အားလုံးကို ရှာတွေ့ခဲ့ပါတယ်။`;
+        }
+
+        function loseGame() {
+            document.getElementById('grid').classList.add('hidden');
+            const status = document.getElementById('status-card');
+            status.classList.remove('hidden');
+            document.getElementById('result-title').innerText = "ဂိမ်းရှုံးသွားပါပြီ!";
+            document.getElementById('result-title').className = "text-xl font-bold mb-2 text-red-600";
+            document.getElementById('result-msg').innerText = "အသက်ကုန်သွားပါပြီ။ ထပ်မံကြိုးစားကြည့်ပါ။";
+        }
+
+        initGame();
+    </script>
+</body>
+</html>
+
